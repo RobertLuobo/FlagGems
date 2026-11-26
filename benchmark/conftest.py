@@ -59,13 +59,22 @@ CASE_LISTS = []
 REPORT_FILE = "benchmark_result.json"
 
 
-def update_result(op, data):
+def update_result(op, data, *, aggregate_by_dtype=False):
     if not Config.record_json:
         return
 
-    TEST_RESULTS.setdefault(op, {})
-    TEST_RESULTS[op].setdefault("details", [])
-    TEST_RESULTS[op]["details"].append(data)
+    details = TEST_RESULTS.setdefault(op, {}).setdefault("details", [])
+    if aggregate_by_dtype:
+        for row in data["result"]:
+            row["test_case"] = Config.current_nodeid
+        # Optest reads one result block per dtype. Keep latency-only rows with
+        # their native skip reason so they never enter native speedup averages.
+        fields = ("dtype", "mode", "level", "native_baseline_skip_reason")
+        for group in details:
+            if all(group.get(key) == data.get(key) for key in fields):
+                group["result"].extend(data["result"])
+                return
+    details.append(data)
 
 
 def update_case_list(data):
@@ -138,6 +147,10 @@ class BenchConfig:
         # When set, each op's profiling.prefill/decode metadata is attached to
         # BenchmarkMetrics.time_share so it appears as an extra column.
         self.model_profile = None
+        # Speedup source preference: "origin" (native speedup) or "nv_baseline"
+        # (compared_speedup from --base-data). When both are available, this
+        # controls which one is used as the primary speedup value.
+        self.speedup_source = "origin"
 
 
 def _load_model_profile(path):
@@ -232,6 +245,19 @@ def pytest_addoption(parser):
         default=None,
         metavar="FILE",
         help="Optional ops-baseline JSON for external NVIDIA speedup comparison.",
+    )
+    parser.addoption(
+        "--speedup-source",
+        action="store",
+        default="origin",
+        choices=["origin", "nv_baseline"],
+        help=(
+            "Which speedup to prefer when both native and baseline comparisons are "
+            "available. 'origin' (default) uses the on-machine gems-vs-torch speedup; "
+            "'nv_baseline' uses the compared_speedup from --base-data. The other becomes "
+            "a fallback when the preferred source is unavailable. Each shape's "
+            "'speedup_source' field records the source actually used."
+        ),
     )
     parser.addoption(
         "--reference-only",
@@ -524,6 +550,7 @@ def pytest_configure(config):
     shape_file_str = config.getoption("--shape_file")
     Config.shape_file = shape_file_str
     Config.base_data = BaselineData.load(config.getoption("--base-data"))
+    Config.speedup_source = config.getoption("--speedup-source")
 
     # --model-profile: load profiling YAML and force --shape_file to it so
     # only the ops/shapes defined there are benchmarked.
