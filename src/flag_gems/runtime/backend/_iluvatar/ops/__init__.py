@@ -27,6 +27,7 @@ from .addmm_ import addmm_
 from .arccos_ import arccos_
 from .arccosh_ import arccosh_
 from .as_strided_scatter import as_strided_scatter
+from .attention import scaled_dot_product_attention
 from .avg_pool1d import avg_pool1d
 from .avg_pool3d_backward import avg_pool3d_backward
 from .batch_norm_no_update import run as _batch_norm_no_update
@@ -66,6 +67,7 @@ from .index_copy_ import index_copy_
 from .index_reduce import index_reduce, index_reduce_
 from .index_reduce_out import index_reduce_out
 from .index_select_backward import index_select_backward
+from .isreal import isreal
 from .kthvalue import kthvalue
 from .lift_fresh import lift_fresh
 from .lift_out import lift_out
@@ -210,6 +212,7 @@ __all__ = [
     "index_reduce_",
     "index_reduce_out",
     "index_select_backward",
+    "isreal",
     "kthvalue",
     "ldl_factor_ex",
     "lift_fresh",
@@ -258,6 +261,7 @@ __all__ = [
     "replication_pad1d_backward",
     "resolve_neg",
     "run",
+    "scaled_dot_product_attention",
     "scatter_add_",
     "smm",
     "softplus_backward",
